@@ -1,17 +1,20 @@
 name: Windows-Nightly  
   
 on:  
-  schedule:  
-    - cron: '0 18 * * *'  
-  workflow_dispatch:  
+  workflow_dispatch:   # 僅手動觸發，已取消每日計劃  
   
 permissions:  
-  contents: write   # 創建 tag 和 release 需要寫權限  
+  contents: write  
+  
+concurrency:  
+  group: nightly  
+  cancel-in-progress: true  
   
 jobs:  
   build:  
     name: Win10 ${{ matrix.arch }}  
     runs-on: windows-latest  
+    timeout-minutes: 120  
     strategy:  
       fail-fast: false  
       matrix:  
@@ -40,18 +43,18 @@ jobs:
         shell: cmd  
   
       - name: Build OpenMPT  
-        run: build\auto\build_openmpt_args.cmd vs2022 win10 ${{ matrix.arch_config }} Release 7z default  
+        run: build\auto\build_openmpt_args.cmd vs2026 win10 ${{ matrix.arch_config }} Release 7z default  
         shell: cmd  
   
       - name: Package binaries  
-        run: build\tools\7zip\7z.exe a -r -t7z -mx9 -y bin\vs2022-win10-${{ matrix.arch }}.7z bin\release\vs2022-win10-static\${{ matrix.arch }}  
+        run: build\tools\7zip\7z.exe a -r -t7z -mx9 -y bin\vs2026-win10-${{ matrix.arch }}.7z bin\release\vs2026-win10-static\${{ matrix.arch }}  
         shell: cmd  
   
       - name: Upload artifact  
         uses: actions/upload-artifact@v4  
         with:  
           name: openmpt-nightly-win10-${{ matrix.arch }}  
-          path: bin/vs2022-win10-${{ matrix.arch }}.7z  
+          path: bin/vs2026-win10-${{ matrix.arch }}.7z  
   
       - name: Upload to Release  
         uses: softprops/action-gh-release@v2  
@@ -59,6 +62,6 @@ jobs:
           tag_name: nightly  
           name: Nightly Build ${{ github.run_number }}  
           prerelease: true  
-          files: bin/vs2022-win10-${{ matrix.arch }}.7z  
+          files: bin/vs2026-win10-${{ matrix.arch }}.7z  
         env:  
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
