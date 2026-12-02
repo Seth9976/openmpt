@@ -8,7 +8,7 @@ on:
 jobs:  
   build:  
     name: VS2022 Win10 ${{ matrix.arch }}  
-    runs-on: windows-2022   # 自带 Visual Studio 2022  
+    runs-on: windows-latest   # 自带 Visual Studio 2022  
     strategy:  
       fail-fast: false  
       matrix:  
