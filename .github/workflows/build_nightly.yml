@@ -1,0 +1,58 @@
+name: Windows-Nightly  
+  
+on:  
+  schedule:  
+    - cron: '0 18 * * *'   # 每天 UTC 18:00（北京时间凌晨 2 点）  
+  workflow_dispatch:        # 允许手动触发  
+  
+jobs:  
+  build:  
+    name: VS2022 Win10 ${{ matrix.arch }}  
+    runs-on: windows-2022   # 自带 Visual Studio 2022  
+    strategy:  
+      fail-fast: false  
+      matrix:  
+        include:  
+          - arch: x86  
+            arch_config: Win32  
+          - arch: amd64  
+            arch_config: x64  
+          - arch: arm64  
+            arch_config: ARM64  
+  
+    steps:  
+      - uses: actions/checkout@v4  
+        with:  
+          fetch-depth: 2500   # 版本号脚本需要 git 历史  
+  
+      # 下载第三方依赖（7zip、premake 等，对应 appveyor 的 install 阶段）  
+      - name: Download externals  
+        run: build\download_externals.cmd auto  
+        shell: cmd  
+  
+      # 设置版本号（对应 appveyor 的 before_build）  
+      - name: Set version  
+        run: build\auto\appveyor_set_version.cmd  
+        shell: cmd  
+  
+      # 编译 Release：生成 OpenMPT.exe、libopenmpt.dll、openmpt123.exe、  
+      # PluginBridge、libopenmpt 头文件/导入库等全部 Win10 产物  
+      - name: Build OpenMPT  
+        run: >-  
+          build\auto\build_openmpt_args.cmd  
+          vs2022 win10 ${{ matrix.arch_config }} Release 7z default  
+        shell: cmd  
+  
+      # 打包整个输出目录为 7z  
+      - name: Package binaries  
+        run: >-  
+          build\tools\7zip\7z.exe a -r -t7z -mx9 -y  
+          bin\vs2022-win10-${{ matrix.arch }}.7z  
+          bin\release\vs2022-win10-static\${{ matrix.arch }}  
+        shell: cmd  
+  
+      - name: Upload artifact  
+        uses: actions/upload-artifact@v4  
+        with:  
+          name: openmpt-nightly-win10-${{ matrix.arch }}  
+          path: bin/vs2022-win10-${{ matrix.arch }}.7z
