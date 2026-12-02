@@ -1,15 +1,20 @@
 name: Windows-Nightly  
   
 on:  
-  workflow_dispatch:  
+  workflow_dispatch:   # 僅手動觸發  
   
 permissions:  
   contents: write  
+  
+concurrency:  
+  group: nightly  
+  cancel-in-progress: true  
   
 jobs:  
   build:  
     name: Win10 ${{ matrix.arch }}  
     runs-on: windows-latest  
+    timeout-minutes: 120  
     strategy:  
       fail-fast: false  
       matrix:  
@@ -29,19 +34,25 @@ jobs:
       - name: Add MSBuild to PATH  
         run: echo "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Split-Path)" >> $env:GITHUB_PATH  
   
-      - name: Detect installed Windows SDK  
-        run: echo "WINSDK_VER=$((Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Microsoft SDKs\Windows\v10.0' | Get-ItemProperty).ProductVersion).0" >> $env:GITHUB_ENV  
+      - name: Install Windows SDK 10.0.22621  
+        run: |  
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"  
+          $vsPath = & $vswhere -latest -property installationPath  
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe" modify --installPath "$vsPath" --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --quiet --norestart --wait | Out-Null  
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }  
   
       - name: Download externals  
         run: build\download_externals.cmd auto  
         shell: cmd  
   
       - name: Set version  
-        run: build\auto\appveyor_set_version.cmd  
+        run: |  
+          call "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64  
+          build\auto\appveyor_set_version.cmd  
         shell: cmd  
   
       - name: Build OpenMPT  
-        run: msbuild build\vs2022win10\OpenMPT.sln /target:Build /property:Configuration=Release;Platform=${{ matrix.arch_config }};WindowsTargetPlatformVersion=%WINSDK_VER% /maxcpucount /verbosity:minimal  
+        run: build\auto\build_openmpt_args.cmd vs2022 win10 ${{ matrix.arch_config }} Release 7z default  
         shell: cmd  
   
       - name: Package binaries  
