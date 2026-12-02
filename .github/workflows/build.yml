@@ -34,12 +34,21 @@ jobs:
       - name: Add MSBuild to PATH  
         run: echo "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Split-Path)" >> $env:GITHUB_PATH  
   
+      - name: Install Windows SDK 10.0.22621  
+        run: |  
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"  
+          $vsPath = & $vswhere -latest -property installationPath  
+          & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe" modify --installPath "$vsPath" --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --quiet --norestart --wait | Out-Null  
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }  
+  
       - name: Download externals  
         run: build\download_externals.cmd auto  
         shell: cmd  
   
       - name: Set version  
-        run: build\auto\appveyor_set_version.cmd  
+        run: |  
+          call "C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64  
+          build\auto\appveyor_set_version.cmd  
         shell: cmd  
   
       - name: Build OpenMPT  
