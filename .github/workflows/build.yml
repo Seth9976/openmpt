@@ -29,6 +29,9 @@ jobs:
       - name: Add MSBuild to PATH  
         run: echo "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Split-Path)" >> $env:GITHUB_PATH  
   
+      - name: Detect installed Windows SDK  
+        run: echo "WINSDK_VER=$((Get-ChildItem 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Microsoft SDKs\Windows\v10.0' | Get-ItemProperty).ProductVersion).0" >> $env:GITHUB_ENV  
+  
       - name: Download externals  
         run: build\download_externals.cmd auto  
         shell: cmd  
@@ -38,9 +41,7 @@ jobs:
         shell: cmd  
   
       - name: Build OpenMPT  
-        run: |  
-          set WindowsTargetPlatformVersion=10.0  
-          build\auto\build_openmpt_args.cmd vs2022 win10 ${{ matrix.arch_config }} Release 7z default  
+        run: msbuild build\vs2022win10\OpenMPT.sln /target:Build /property:Configuration=Release;Platform=${{ matrix.arch_config }};WindowsTargetPlatformVersion=%WINSDK_VER% /maxcpucount /verbosity:minimal  
         shell: cmd  
   
       - name: Package binaries  
