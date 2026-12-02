@@ -1,12 +1,10 @@
 name: Windows-Nightly  
   
 on:  
-  schedule:  
-    - cron: '0 18 * * *'  
   workflow_dispatch:  
   
 permissions:  
-  contents: write   # 創建 tag 和 release 需要寫權限  
+  contents: write  
   
 jobs:  
   build:  
@@ -40,7 +38,9 @@ jobs:
         shell: cmd  
   
       - name: Build OpenMPT  
-        run: build\auto\build_openmpt_args.cmd vs2022 win10 ${{ matrix.arch_config }} Release 7z default  
+        run: |  
+          set WindowsTargetPlatformVersion=10.0  
+          build\auto\build_openmpt_args.cmd vs2022 win10 ${{ matrix.arch_config }} Release 7z default  
         shell: cmd  
   
       - name: Package binaries  
