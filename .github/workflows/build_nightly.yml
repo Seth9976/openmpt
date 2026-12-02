@@ -1,73 +1,46 @@
-name: Windows-Nightly  
+name: Windows-MSBuild  
   
-on:   
+on:  
+  push:  
   workflow_dispatch:  
-  
-permissions:  
-  contents: write  
-  
-concurrency:  
-  group: nightly  
-  cancel-in-progress: true   # 自動取消舊的排隊/運行中任務，避免佔用 runner  
   
 jobs:  
   build:  
-    name: Win10 All Architectures  
     runs-on: windows-latest  
-    timeout-minutes: 120  
-  
     steps:  
-      - uses: actions/checkout@v4  
-        with:  
-          fetch-depth: 2500  
+      - name: Checkout  
+        uses: actions/checkout@v4  
   
-      - name: Add MSBuild to PATH  
-        run: echo "$(& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Split-Path)" >> $env:GITHUB_PATH  
-  
-      - name: Download externals  
-        run: build\download_externals.cmd auto  
+      - name: Add MSBuild to PATH via vswhere  
         shell: cmd  
+        run: |  
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe"`) do echo %%~dpi>> "%GITHUB_PATH%"  
   
-      - name: Set version  
-        run: build\auto\appveyor_set_version.cmd  
+      - name: Bootstrap premake  
         shell: cmd  
+        run: |  
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\Common7\Tools\VsDevCmd.bat" -arch=amd64  
+          cd include\premake  
+          call Bootstrap.bat  
   
-      - name: Build x86  
-        run: build\auto\build_openmpt_args.cmd vs2022 win10 Win32 Release 7z default  
+      - name: Generate Visual Studio projects  
         shell: cmd  
+        run: |  
+          call build\regenerate_vs_projects.cmd  
   
-      - name: Build amd64  
-        run: build\auto\build_openmpt_args.cmd vs2022 win10 x64 Release 7z default  
+      - name: Build OpenMPT x64 Release  
         shell: cmd  
-  
-      - name: Build arm64  
-        run: build\auto\build_openmpt_args.cmd vs2022 win10 ARM64 Release 7z default  
-        shell: cmd  
-  
-      - name: Package x86  
-        run: build\tools\7zip\7z.exe a -r -t7z -mx9 -y bin\vs2022-win10-x86.7z bin\release\vs2022-win10-static\x86  
-        shell: cmd  
-  
-      - name: Package amd64  
-        run: build\tools\7zip\7z.exe a -r -t7z -mx9 -y bin\vs2022-win10-amd64.7z bin\release\vs2022-win10-static\amd64  
-        shell: cmd  
-  
-      - name: Package arm64  
-        run: build\tools\7zip\7z.exe a -r -t7z -mx9 -y bin\vs2022-win10-arm64.7z bin\release\vs2022-win10-static\arm64  
-        shell: cmd  
+        run: |  
+          msbuild build\vs2022win10\OpenMPT.sln /target:Build /property:Configuration=Release;Platform=x64 /maxcpucount /verbosity:minimal  
   
       - name: Upload artifacts  
         uses: actions/upload-artifact@v4  
         with:  
-          name: openmpt-nightly-win10  
-          path: bin/vs2022-win10-*.7z  
-  
-      - name: Upload to Release  
-        uses: softprops/action-gh-release@v2  
-        with:  
-          tag_name: nightly  
-          name: Nightly Build ${{ github.run_number }}  
-          prerelease: true  
-          files: bin/vs2022-win10-*.7z  
-        env:  
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: openmpt-win10-x64  
+          path: |  
+            bin/**/*.exe  
+            bin/**/*.dll  
+            bin/**/*.lib  
+            bin/**/*.exp  
+            bin/**/*.pdb  
+          if-no-files-found: warn
